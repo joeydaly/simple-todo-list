@@ -1,0 +1,11 @@
+{
+  "name": "simple-todo-smoke",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "smoke": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
+  }
+}

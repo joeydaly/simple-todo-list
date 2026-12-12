@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Todo</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Todo">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<style>
+  :root {
+    color-scheme: light dark;
+    --accent: #E5A50A;
+    --bg: #F2F2F7;
+    --surface: #FFFFFF;
+    --text: #000000;
+    --line: rgba(60, 60, 67, .2);
+    --bar: rgba(242, 242, 247, .92);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000;
+      --surface: #1C1C1E;
+      --text: #FFFFFF;
+      --line: rgba(84, 84, 88, .65);
+      --bar: rgba(0, 0, 0, .92);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  }
+  main {
+    max-width: 640px;
+    margin: 0 auto;
+    padding:
+      calc(env(safe-area-inset-top) + 24px)
+      max(16px, env(safe-area-inset-right))
+      calc(84px + max(12px, env(safe-area-inset-bottom)))
+      max(16px, env(safe-area-inset-left));
+  }
+  h1 { margin: 0 4px 12px; font-size: 34px; font-weight: 700; letter-spacing: -.02em; }
+  ul { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: 12px; overflow: hidden; }
+  .todo {
+    display: flex;
+    align-items: stretch;
+    min-height: 48px;
+    padding-left: 4px;
+    touch-action: pan-y;
+    -webkit-touch-callout: none;
+    scroll-margin-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+  .todo + .todo { border-top: .5px solid var(--line); }
+  button { font: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+  .check, .delete { -webkit-user-select: none; user-select: none; }
+  .check {
+    flex: none;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    background: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .check::before {
+    content: "";
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .done .check::before { content: "✓"; background: var(--accent); }
+  .text {
+    flex: 1;
+    min-width: 0;
+    align-self: center;
+    padding: 12px 12px 12px 6px;
+    outline: none;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    caret-color: var(--accent);
+  }
+  .done { opacity: .4; }
+  .done .text { text-decoration: line-through; }
+  .delete { display: none; flex: none; min-width: 80px; min-height: 44px; padding: 0 16px; background: #FF3B30; color: #fff; }
+  .reveal .delete { display: block; }
+  .done.reveal { opacity: 1; }
+  form {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    gap: 8px;
+    padding:
+      12px
+      max(16px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+    background: var(--bar);
+    border-top: .5px solid var(--line);
+  }
+  #new {
+    flex: 1;
+    min-width: 0;
+    max-width: 556px;
+    margin-left: auto;
+    height: 44px;
+    padding: 0 16px;
+    font: inherit;
+    font-size: 17px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    caret-color: var(--accent);
+  }
+  #new:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  #add {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-right: auto;
+    padding: 0 0 3px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 28px;
+    line-height: 1;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Todo</h1>
+  <ul id="list"></ul>
+</main>
+<form id="form" autocomplete="off">
+  <input id="new" type="text" placeholder="New item" aria-label="New item" enterkeyhint="enter">
+  <button id="add" type="submit" aria-label="Add">+</button>
+</form>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js" defer></script>
+<script>
+(() => {
+  'use strict';
+  const KEY = 'todos.v1';
+  const COLORS = ['#E5A50A', '#FFFFFF', '#FFD6A5', '#CAFFBF', '#A0C4FF', '#FFC6FF'];
+  const list = document.getElementById('list');
+  const form = document.getElementById('form');
+  const input = document.getElementById('new');
+  let items = load();
+
+  function load() {
+    try {
+      const data = JSON.parse(localStorage.getItem(KEY));
+      if (!Array.isArray(data)) return [];
+      return data.filter(t => t && typeof t.id === 'string' && typeof t.text === 'string')
+        .map(t => ({ id: t.id, text: t.text, done: t.done === true, ts: Number(t.ts) || 0 }));
+    } catch {
+      return [];
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(items));
+    } catch {
+      // Storage full or blocked: the list still works until the page closes.
+    }
+  }
+
+  const find = el => items.find(t => t.id === el.dataset.id);
+
+  function createRow(item) {
+    const li = document.createElement('li');
+    li.className = 'todo';
+    li.dataset.id = item.id;
+
+    const check = document.createElement('button');
+    check.type = 'button';
+    check.className = 'check';
+    check.setAttribute('role', 'checkbox');
+
+    const text = document.createElement('div');
+    text.className = 'text';
+    text.setAttribute('contenteditable', 'true');
+    text.textContent = item.text;
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'delete';
+    del.textContent = 'Delete';
+
+    li.append(check, text, del);
+    return li;
+  }
+
+  // Reuses existing rows, so saving an edit never replaces the element being tapped next.
+  function render() {
+    const rows = new Map([...list.children].map(li => [li.dataset.id, li]));
+    const sorted = [...items].sort((a, b) => a.done - b.done || a.ts - b.ts);
+    sorted.forEach((item, i) => {
+      const li = rows.get(item.id) || createRow(item);
+      rows.delete(item.id);
+      li.classList.toggle('done', item.done);
+      const check = li.querySelector('.check');
+      check.setAttribute('aria-checked', String(item.done));
+      check.setAttribute('aria-label', item.text);
+      if (list.children[i] !== li) list.insertBefore(li, list.children[i] || null);
+    });
+    rows.forEach(li => li.remove());
+  }
+
+  function remove(item) {
+    items = items.filter(t => t !== item);
+    save();
+    render();
+  }
+
+  function celebrate(check) {
+    if (typeof window.confetti !== 'function') return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = check.getBoundingClientRect();
+    const clamp = n => Math.min(1, Math.max(0, n));
+    const y = box.top + box.height / 2;
+    window.confetti({
+      particleCount: 60,
+      spread: 70,
+      // Checkboxes sit top left: the default straight-up burst leaves the screen at once.
+      angle: y < 300 ? 15 : 70,
+      startVelocity: 32,
+      colors: COLORS,
+      origin: {
+        x: clamp((box.left + box.width / 2) / window.innerWidth),
+        y: clamp(y / window.innerHeight)
+      }
+    });
+  }
+
+  function commit(el) {
+    const li = el.closest('.todo');
+    const item = li && find(li);
+    if (!item) return;
+    const value = el.textContent.trim();
+    if (!value) return remove(item);
+    el.textContent = value;
+    item.text = value;
+    li.querySelector('.check').setAttribute('aria-label', value);
+    save();
+  }
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const value = input.value.trim();
+    if (!value) return;
+    const item = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      text: value,
+      done: false,
+      ts: Date.now()
+    };
+    items.push(item);
+    save();
+    render();
+    input.value = '';
+    input.focus();
+    list.querySelector(`[data-id="${item.id}"]`).scrollIntoView({ block: 'nearest' });
+  });
+
+  list.addEventListener('click', e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    const li = button.closest('.todo');
+    const item = find(li);
+    if (!item) return;
+    if (button.classList.contains('delete')) return remove(item);
+    item.done = !item.done;
+    save();
+    // Confetti first: the origin is where the checkbox was tapped, before the row sinks.
+    if (item.done) celebrate(button);
+    render();
+  });
+
+  list.addEventListener('focusout', e => {
+    if (e.target.classList.contains('text')) commit(e.target);
+  });
+
+  list.addEventListener('keydown', e => {
+    if (!e.target.classList.contains('text') || e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    e.target.blur();
+  });
+
+  list.addEventListener('paste', e => {
+    if (!e.target.closest('.text')) return;
+    e.preventDefault();
+    const plain = e.clipboardData.getData('text/plain').replace(/\s*[\r\n]+\s*/g, ' ');
+    document.execCommand('insertText', false, plain);
+  });
+
+  // A reload or app switch mid-edit does not always fire blur.
+  window.addEventListener('pagehide', () => {
+    const el = document.activeElement;
+    if (el && el.classList.contains('text')) commit(el);
+  });
+
+  // Swipe left or press and hold to reveal Delete.
+  let press = null;
+  let swallowClick = false;
+
+  function endPress() {
+    if (press) clearTimeout(press.timer);
+    press = null;
+  }
+
+  function reveal(li) {
+    endPress();
+    swallowClick = true;
+    li.classList.add('reveal');
+    if (li.contains(document.activeElement)) document.activeElement.blur();
+    getSelection().removeAllRanges();
+  }
+
+  document.addEventListener('pointerdown', e => {
+    endPress();
+    swallowClick = false;
+    list.querySelectorAll('.reveal').forEach(li => {
+      if (!li.contains(e.target)) li.classList.remove('reveal');
+    });
+    const li = e.target.closest('.todo');
+    if (!li || e.button > 0 || e.target.closest('.delete')) return;
+    press = { li, id: e.pointerId, x: e.clientX, y: e.clientY, timer: setTimeout(reveal, 500, li) };
+  });
+
+  document.addEventListener('pointermove', e => {
+    if (!press || e.pointerId !== press.id) return;
+    const dx = e.clientX - press.x;
+    const dy = e.clientY - press.y;
+    if (dx < -60 && Math.abs(dx) > Math.abs(dy)) reveal(press.li);
+    else if (Math.hypot(dx, dy) > 10) clearTimeout(press.timer);
+  });
+
+  document.addEventListener('pointerup', endPress);
+  document.addEventListener('pointercancel', endPress);
+
+  // The end of a reveal gesture must not also toggle the row or open the keyboard.
+  list.addEventListener('click', e => {
+    if (!swallowClick || !e.detail || e.target.closest('.delete')) return;
+    swallowClick = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+
+  list.addEventListener('touchend', e => {
+    if (swallowClick && e.cancelable && !e.target.closest('.delete')) e.preventDefault();
+  }, { passive: false });
+
+  list.addEventListener('contextmenu', e => {
+    if (press || swallowClick) e.preventDefault();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "Todo",
+  "short_name": "Todo",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#E5A50A",
+  "theme_color": "#E5A50A",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
